@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.env
+db.sqlite3
+venv/
+env/
+.venv/
+.git/
+.gitignore
+.dockerignore
+Dockerfile
+docker-compose.yml
+staticfiles/
+media/
