@@ -7,7 +7,7 @@ from django.core.mail import send_mail
 from django.conf import settings
 from .serializers import ContactUsSerializer
 from rest_framework.permissions import AllowAny
-from accounts.utils import _send_tem_email
+from accounts.utils import _send_smtp_email
 
 
 
@@ -49,7 +49,7 @@ class ContactUsView(APIView):
             <p><b>Message:</b><br>{contact.message}</p>
             """
 
-            _send_tem_email(
+            _send_smtp_email(
                 to_email="mdabrahon926@gmail.com",
                 subject=subject,
                 html_content=html_content

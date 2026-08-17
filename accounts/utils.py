@@ -1,7 +1,6 @@
 
 import logging
 import random
-import requests
 
 from django.conf import settings
 from django.utils.html import strip_tags
@@ -22,40 +21,21 @@ def generate_otp():
     return str(random.randint(100000, 999999))
 
 
-def _send_tem_email(to_email, subject, html_content):
+def _send_smtp_email(to_email, subject, html_content):
     """
-    Send email via Scaleway Transactional Email HTTP API.
-    Uses HTTPS (port 443) — not SMTP — so it works even when
-    VPS providers block outbound SMTP ports (25, 465, 587).
+    Send email via the configured SMTP backend (EMAIL_* settings).
+    Falls back to plain text if HTML is not supported by the server.
     """
-    api_key = settings.SCALEWAY_TEM_API_KEY
-    project_id = settings.SCALEWAY_PROJECT_ID
-    region = settings.SCALEWAY_TEM_REGION
-    from_email = settings.TEM_FROM_EMAIL
-    from_name = settings.TEM_FROM_NAME
+    from django.core.mail import EmailMultiAlternatives
 
-    url = f"https://api.scaleway.com/transactional-email/v1alpha1/regions/{region}/emails"
-
-    payload = {
-        "project_id": project_id,
-        "from": {
-            "email": from_email,
-            "name": from_name,
-        },
-        "to": [{"email": to_email}],
-        "subject": subject,
-        "html": html_content,
-        "text": strip_tags(html_content),
-    }
-
-    headers = {
-        "X-Auth-Token": api_key,
-        "Content-Type": "application/json",
-    }
-
-    response = requests.post(url, json=payload, headers=headers, timeout=30)
-    response.raise_for_status()  # raises HTTPError for 4xx/5xx
-    return response
+    message = EmailMultiAlternatives(
+        subject=subject,
+        body=strip_tags(html_content),
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        to=[to_email],
+    )
+    message.attach_alternative(html_content, "text/html")
+    message.send(fail_silently=False)
 
 
 def send_otp_email(to_email, otp_code, name="User", subject="🔐 Your OTP Code for Verification"):
@@ -86,20 +66,12 @@ def send_otp_email(to_email, otp_code, name="User", subject="🔐 Your OTP Code 
     """
 
     try:
-        _send_tem_email(to_email, subject, html_content)
+        _send_smtp_email(to_email, subject, html_content)
         logger.info("OTP email sent to %s", to_email)
         return True
-    except requests.exceptions.HTTPError as exc:
-        body = exc.response.text if exc.response is not None else "N/A"
-        print(f"[TEM ERROR] {exc} | Body: {body}")
-        logger.exception("TEM API HTTP error sending OTP to %s: %s | Response: %s",
-                         to_email, exc, body)
-        return False
-    except requests.exceptions.RequestException as exc:
-        logger.exception("TEM API request error sending OTP to %s: %s", to_email, exc)
-        return False
     except Exception as exc:
-        logger.exception("Unexpected error sending OTP to %s: %s", to_email, exc)
+        print(f"[EMAIL ERROR] Failed to send OTP to {to_email}: {exc}")
+        logger.exception("SMTP error sending OTP to %s: %s", to_email, exc)
         return False
 
 
@@ -138,16 +110,10 @@ def send_staff_invite_email(to_email, name, token):
     </div>
     """
     try:
-        _send_tem_email(to_email, subject, html_content)
+        _send_smtp_email(to_email, subject, html_content)
         logger.info("Staff invite email sent to %s", to_email)
         return True
-    except requests.exceptions.HTTPError as exc:
-        logger.exception("TEM API HTTP error sending invite to %s: %s | Response: %s",
-                         to_email, exc, exc.response.text if exc.response else "N/A")
-        return False
-    except requests.exceptions.RequestException as exc:
-        logger.exception("TEM API request error sending invite to %s: %s", to_email, exc)
-        return False
     except Exception as exc:
-        logger.exception("Unexpected error sending invite to %s: %s", to_email, exc)
+        print(f"[EMAIL ERROR] Failed to send invite to {to_email}: {exc}")
+        logger.exception("SMTP error sending invite to %s: %s", to_email, exc)
         return False

@@ -114,8 +114,22 @@ SCALEWAY_TEM_REGION = os.getenv("SCALEWAY_TEM_REGION", "fr-par")
 TEM_FROM_EMAIL = os.getenv("TEM_FROM_EMAIL", "no-reply@expiro.fr")
 TEM_FROM_NAME = os.getenv("TEM_FROM_NAME", "Expiro")
 
-# Keep DEFAULT_FROM_EMAIL for any Django internals that reference it
-DEFAULT_FROM_EMAIL = TEM_FROM_EMAIL
+# ------------------------------------------------------------------------------
+# EMAIL (SMTP) — transactional email (OTP, staff invites)
+# ------------------------------------------------------------------------------
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
+EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "465"))
+EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "True").lower() in ("1", "true", "yes")
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "False").lower() in ("1", "true", "yes")
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_TIMEOUT = 30
+
+# From address MUST match the authenticated mailbox for most SMTP providers
+# (Hostinger rejects a From that differs from EMAIL_HOST_USER). So default the
+# From to the login mailbox unless an explicit DEFAULT_FROM_EMAIL is provided.
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL") or EMAIL_HOST_USER or TEM_FROM_EMAIL
 
 
 
